@@ -1,0 +1,171 @@
+import pytest
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+import main
+from database import Base, get_db
+
+
+@pytest.fixture
+def client(monkeypatch):
+    # Create an isolated in-memory test database
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool
+    )
+
+    TestingSessionLocal = sessionmaker(bind=engine)
+
+    Base.metadata.create_all(bind=engine)
+
+    # Ensure application startup also uses the test database
+    monkeypatch.setattr(main, "engine", engine)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+
+        try:
+            yield db
+        finally:
+            db.close()
+
+    main.app.dependency_overrides[get_db] = override_get_db
+
+    try:
+        with TestClient(main.app) as test_client:
+            yield test_client
+    finally:
+        main.app.dependency_overrides.clear()
+        engine.dispose()
+
+
+# Create
+
+def test_create_solve(client):
+    response = client.post("/solves", json={
+        "time": 15.32,
+        "penalty": "None",
+        "notes": "Good solve"
+    })
+
+    assert response.status_code == 201
+    assert response.json()["time"] == 15.32
+    assert response.json()["notes"] == "Good solve"
+    assert "id" in response.json()
+
+
+# Read
+
+def test_get_empty_solves(client):
+    response = client.get("/solves")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_get_all_solves(client):
+    client.post("/solves", json={"time": 12.45})
+    client.post("/solves", json={"time": 16.32})
+
+    response = client.get("/solves")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+
+
+def test_get_single_solve(client):
+    created = client.post("/solves", json={"time": 14.56})
+
+    assert created.status_code == 201
+
+    solve_id = created.json()["id"]
+
+    response = client.get(f"/solves/{solve_id}")
+
+    assert response.status_code == 200
+    assert response.json()["time"] == 14.56
+
+
+# Update
+
+def test_update_solve(client):
+    created = client.post("/solves", json={"time": 15.00})
+
+    assert created.status_code == 201
+
+    solve_id = created.json()["id"]
+
+    response = client.put(f"/solves/{solve_id}", json={
+        "time": 13.50,
+        "penalty": "+2"
+    })
+
+    assert response.status_code == 200
+    assert response.json()["time"] == 13.50
+    assert response.json()["penalty"] == "+2"
+
+    saved = client.get(f"/solves/{solve_id}")
+
+    assert saved.json()["time"] == 13.50
+
+
+# Delete
+
+def test_delete_solve(client):
+    created = client.post("/solves", json={"time": 15.00})
+
+    assert created.status_code == 201
+
+    solve_id = created.json()["id"]
+
+    response = client.delete(f"/solves/{solve_id}")
+
+    assert response.status_code == 204
+
+    check = client.get(f"/solves/{solve_id}")
+
+    assert check.status_code == 404
+
+
+# Input validation
+
+def test_negative_time(client):
+    response = client.post("/solves", json={"time": -5})
+
+    assert response.status_code == 422
+
+
+def test_zero_time(client):
+    response = client.post("/solves", json={"time": 0})
+
+    assert response.status_code == 422
+
+
+def test_invalid_penalty(client):
+    response = client.post("/solves", json={
+        "time": 15,
+        "penalty": "+5"
+    })
+
+    assert response.status_code == 422
+
+
+def test_missing_time(client):
+    response = client.post("/solves", json={
+        "notes": "Missing time"
+    })
+
+    assert response.status_code == 422
+
+
+# Error handling
+
+def test_nonexistent_solve(client):
+    response = client.get("/solves/999")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Solve not found"
