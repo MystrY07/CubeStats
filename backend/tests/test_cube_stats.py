@@ -1,3 +1,5 @@
+import cube_stats
+
 from cube_stats import (
     calculate_average,
     personal_best,
@@ -67,3 +69,56 @@ def test_average_with_one_dnf():
 def test_average_with_two_dnfs():
     times = [10, 12, 14, None, None]
     assert calculate_average(times, 5) == "DNF"
+
+
+# Mean calculations
+
+
+def test_mean():
+    assert cube_stats.calculate_mean([10, 20, 30]) == 20
+
+
+def test_mean_ignores_dnf():
+    assert cube_stats.calculate_mean([10, None, 20]) == 15
+
+
+def test_empty_mean():
+    assert cube_stats.calculate_mean([]) is None
+
+
+# Consistency calculations
+
+def test_consistency():
+    times = [10, 20, 30]
+    assert cube_stats.calculate_consistency(times) == 8.16
+
+
+def test_identical_solves():
+    times = [15, 15, 15, 15]
+    assert cube_stats.calculate_consistency(times) == 0
+
+
+def test_consistency_ignores_dnf():
+    times = [10, None, 20]
+    assert cube_stats.calculate_consistency(times) == 5
+
+
+def test_insufficient_consistency():
+    assert cube_stats.calculate_consistency([15]) is None
+
+
+# Average of 100
+
+def test_average_of_hundred():
+    times = [5] * 5 + [15] * 90 + [100] * 5
+    assert calculate_average(times, 100) == 15
+
+
+def test_ao100_with_five_dnfs():
+    times = [15] * 95 + [None] * 5
+    assert calculate_average(times, 100) == 15
+
+
+def test_ao100_with_six_dnfs():
+    times = [15] * 94 + [None] * 6
+    assert calculate_average(times, 100) == "DNF"
