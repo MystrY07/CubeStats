@@ -169,3 +169,92 @@ def test_nonexistent_solve(client):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Solve not found"
+
+
+# Analytics integration tests
+
+def test_empty_stats(client):
+    response = client.get("/stats")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total_solves"] == 0
+    assert data["personal_best"] is None
+    assert data["mean"] is None
+    assert data["ao5"] is None
+    assert data["ao12"] is None
+    assert data["ao100"] is None
+    assert data["consistency"] is None
+
+
+def test_solve_statistics(client):
+    times = [10, 12, 14, 16, 18]
+
+    for time in times:
+        client.post("/solves", json={"time": time})
+
+    response = client.get("/stats")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total_solves"] == 5
+    assert data["personal_best"] == 10
+    assert data["mean"] == 14
+    assert data["ao5"] == 14
+    assert data["consistency"] == 2.83
+
+
+def test_stats_with_penalties(client):
+    client.post("/solves", json={
+        "time": 10,
+        "penalty": "+2"
+    })
+
+    client.post("/solves", json={
+        "time": 8,
+        "penalty": "DNF"
+    })
+
+    client.post("/solves", json={"time": 16})
+
+    response = client.get("/stats")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total_solves"] == 3
+    assert data["personal_best"] == 12
+    assert data["mean"] == 14
+    assert data["dnf_count"] == 1
+
+
+def test_stats_latest_average(client):
+    times = [100, 10, 12, 14, 16, 18]
+
+    for time in times:
+        client.post("/solves", json={"time": time})
+
+    response = client.get("/stats")
+
+    assert response.status_code == 200
+    assert response.json()["ao5"] == 14
+
+
+def test_stats_after_deletion(client):
+    created = client.post("/solves", json={"time": 10})
+    client.post("/solves", json={"time": 15})
+
+    solve_id = created.json()["id"]
+
+    client.delete(f"/solves/{solve_id}")
+
+    response = client.get("/stats")
+
+    assert response.status_code == 200
+    assert response.json()["total_solves"] == 1
+    assert response.json()["personal_best"] == 15
