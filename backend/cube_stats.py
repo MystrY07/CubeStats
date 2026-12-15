@@ -1,26 +1,35 @@
+from statistics import mean, pstdev
+from math import ceil
+
+
 def calculate_average(times, size):
-    if len(times) < size:
+    if size < 3 or len(times) < size:
         return None
 
     recent_times = times[-size:]
 
+    # Remove the fastest and slowest 5%
+    trim_count = ceil(size * 0.05)
+
     dnf_count = recent_times.count(None)
 
-    if dnf_count >= 2:
+    if dnf_count > trim_count:
         return "DNF"
 
-    valid_times = [time for time in recent_times if time is not None]
+    valid_times = sorted(
+        time for time in recent_times if time is not None
+    )
 
-    valid_times.sort()
+    # Remove fastest solves
+    valid_times = valid_times[trim_count:]
 
-    # Remove the fastest solve
-    valid_times.pop(0)
+    # DNFs count towards the slowest solves
+    remaining_trim = trim_count - dnf_count
 
-    # A single DNF already counts as the worst solve
-    if dnf_count == 0:
-        valid_times.pop()
+    if remaining_trim > 0:
+        valid_times = valid_times[:-remaining_trim]
 
-    return round(sum(valid_times) / len(valid_times), 2)
+    return round(mean(valid_times), 2)
 
 
 def personal_best(times):
@@ -40,3 +49,21 @@ def apply_penalty(time, penalty):
         return None
 
     return time
+
+
+def calculate_mean(times):
+    valid_times = [time for time in times if time is not None]
+
+    if not valid_times:
+        return None
+
+    return round(mean(valid_times), 2)
+
+
+def calculate_consistency(times):
+    valid_times = [time for time in times if time is not None]
+
+    if len(valid_times) < 2:
+        return None
+
+    return round(pstdev(valid_times), 2)
