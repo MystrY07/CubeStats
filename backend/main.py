@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from database import Base, engine
 from routes import router
+from stats import router as stats_router
 import models
 
 
@@ -31,6 +32,7 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(stats_router)
 
 
 @app.get("/")
