@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { getSolves, getStats } from "./api"
+import Timer from "./Timer"
 import "./App.css"
 
 function App() {
@@ -7,22 +8,41 @@ function App() {
   const [stats, setStats] = useState(null)
   const [error, setError] = useState("")
 
+  const loadData = useCallback(async () => {
+    try {
+      const [solveData, statsData] = await Promise.all([
+        getSolves(),
+        getStats()
+      ])
+
+      setSolves(solveData)
+      setStats(statsData)
+      setError("")
+    } catch {
+      setError("Unable to connect to the server.")
+    }
+  }, [])
+
   useEffect(() => {
-    async function loadData() {
-      try {
-        const [solveData, statsData] = await Promise.all([
-          getSolves(),
-          getStats()
-        ])
+    let active = true
+
+    Promise.all([getSolves(), getStats()])
+      .then(([solveData, statsData]) => {
+        if (!active) return
 
         setSolves(solveData)
         setStats(statsData)
-      } catch {
-        setError("Unable to connect to the server.")
-      }
-    }
+        setError("")
+      })
+      .catch(() => {
+        if (active) {
+          setError("Unable to connect to the server.")
+        }
+      })
 
-    loadData()
+    return () => {
+      active = false
+    }
   }, [])
 
   function formatTime(time) {
@@ -46,21 +66,7 @@ function App() {
           <p className="errorMessage">{error}</p>
         )}
 
-        <section className="timerSection">
-
-          <p className="scramble">
-            R U2 F' L2 D B2 R' U F2 D' L U2
-          </p>
-
-          <div className="timerDisplay">
-            0.00
-          </div>
-
-          <p className="timerHint">
-            Timer coming soon
-          </p>
-
-        </section>
+        <Timer onSolveSaved={loadData} />
 
         <section className="statsSection">
 
@@ -93,7 +99,9 @@ function App() {
           <div className="historyHeader">
             <h2>Recent solves</h2>
 
-            <span>{solves.length} solves</span>
+            <span>
+              {solves.length} {solves.length === 1 ? "solve" : "solves"}
+            </span>
           </div>
 
           {solves.length === 0 && !error && stats && (

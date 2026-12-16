@@ -20,3 +20,20 @@ export async function getStats() {
 
     return response.json()
 }
+
+//can be used for manual solve entry
+export async function createSolve(solve) {
+    const response = await fetch(`${API_URL}/solves`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(solve)
+    })
+
+    if (!response.ok) {
+        throw new Error("Failed to save solve")
+    }
+
+    return response.json()
+}

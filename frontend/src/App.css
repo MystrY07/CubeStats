@@ -7,7 +7,7 @@
 .appHeader {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: end;
   padding: 30px 0;
 }
 
@@ -180,5 +180,68 @@
 
   .solveTable td {
     font-size: 14px;
+  }
+}
+
+/* Interactive timer */
+.timerDisplay {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  padding: 0;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.timerDisplay:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 5px;
+}
+
+.timerDisplay.holding {
+  color: #e58b8b;
+}
+
+.timerDisplay.ready {
+  color: var(--accent);
+}
+
+.timerDisplay.running {
+  color: var(--text);
+  cursor: none;
+}
+
+.timerHint {
+  min-height: 22px;
+}
+
+.scramble {
+  max-width: 800px;
+  margin: 0 auto;
+  min-height: 72px;
+  text-wrap: balance;
+}
+
+.dismissError {
+  background: none;
+  border: none;
+  color: var(--muted);
+  text-decoration: underline;
+  margin-top: 8px;
+}
+
+@media (max-width: 600px) {
+  .scramble {
+    min-height: 90px;
+    font-size: 15px;
+    letter-spacing: 1px;
+  }
+
+  .timerDisplay {
+    font-size: clamp(68px, 20vw, 100px);
   }
 }
