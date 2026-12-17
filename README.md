@@ -98,7 +98,7 @@ Terraform provisions one Ubuntu EC2 instance and security group in us-east-1. Th
 
 **Terminating the instance can permanently erase its SQLite database.** Finish the demo and back up any data you want to keep first.
 
-1. With the lab active, run **CubeStats cleanup** on main. Supply the numeric deployment run ID from the URL of the original deployment. Leave confirmation blank for a preview.
+1. The cleanup workflow automatically retrieves the latest unexpired encrypted Terraform state artifact from the main branch. Users can preview infrastructure destruction before providing explicit confirmation to remove the deployed resources.
 2. Verify the AWS account, instance ID and planned removal of exactly the CubeStats instance and its security group.
 3. Only when ready to delete, run the workflow again with the same run ID and enter `DESTROY ` followed by the exact instance ID. Verify the result in EC2.
 
