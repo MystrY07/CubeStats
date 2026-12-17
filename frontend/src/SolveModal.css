@@ -1,0 +1,114 @@
+/* Modal */
+
+.solveModal {
+    width: min(440px, 92vw);
+    padding: 28px;
+    margin: auto;
+    background-color: #1c1f20;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.solveModal::backdrop {
+    background-color: rgba(0, 0, 0, 0.65);
+}
+
+.modalHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+}
+
+.modalHeader h2 {
+    font-size: 21px;
+    font-weight: 500;
+}
+
+.closeButton {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.closeButton:hover {
+    color: var(--text);
+}
+
+/* Form */
+
+.solveModal label {
+    display: block;
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 7px;
+}
+
+.solveModal input,
+.solveModal select,
+.solveModal textarea {
+    width: 100%;
+    padding: 10px 12px;
+    background-color: var(--background);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 15px;
+}
+
+.solveModal input:focus,
+.solveModal select:focus,
+.solveModal textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.solveModal textarea {
+    resize: vertical;
+}
+
+/* Actions */
+
+.modalActions {
+    display: flex;
+    align-items: center;
+    margin-top: 24px;
+}
+
+.saveButton {
+    margin-left: auto;
+    background-color: var(--accent);
+    color: var(--background);
+    border: none;
+    border-radius: 6px;
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.saveButton:hover {
+    background-color: #a0dbc5;
+}
+
+.deleteButton {
+    background: none;
+    border: none;
+    color: #e58b8b;
+    font-size: 14px;
+    padding: 0;
+    cursor: pointer;
+}
+
+.deleteButton:hover {
+    text-decoration: underline;
+}
+
+.solveModal button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

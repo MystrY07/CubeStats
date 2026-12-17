@@ -37,3 +37,31 @@ export async function createSolve(solve) {
 
     return response.json()
 }
+
+//update
+export async function updateSolve(id, solve) {
+    const response = await fetch(`${API_URL}/solves/${id}`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(solve)
+    })
+
+    if (!response.ok) {
+        throw new Error("Failed to update solve")
+    }
+
+    return response.json()
+}
+
+//delete
+export async function deleteSolve(id) {
+    const response = await fetch(`${API_URL}/solves/${id}`, {
+        method: "DELETE"
+    })
+
+    if (!response.ok) {
+        throw new Error("Failed to delete solve")
+    }
+}

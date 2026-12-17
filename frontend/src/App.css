@@ -6,25 +6,29 @@
 /* Header */
 .appHeader {
   display: flex;
-  justify-content: space-between;
-  align-items: end;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
   padding: 30px 0;
 }
 
+.appLogo {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
 .appHeader h1 {
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 600;
   letter-spacing: -0.8px;
+  margin: 0;
 }
 
 .appHeader h1 span {
   color: var(--accent);
 }
 
-.puzzleType {
-  color: var(--muted);
-  font-size: 15px;
-}
 
 /* Timer */
 .timerSection {
@@ -149,6 +153,65 @@
   color: #e99595;
   text-align: center;
   font-size: 14px;
+}
+
+.historyControls {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.addButton {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 14px;
+  padding: 5px 0;
+  cursor: pointer;
+}
+
+.addButton:hover {
+  text-decoration: underline;
+}
+
+.editButton {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.editButton:hover {
+  color: var(--accent);
+}
+
+.historySection .table-responsive {
+  max-height: 430px;
+  overflow-y: auto;
+  scrollbar-color: var(--border) var(--background);
+  scrollbar-width: thin;
+}
+
+.solveTable th {
+  position: sticky;
+  top: 0;
+  background-color: var(--background);
+}
+
+@media (max-width: 600px) {
+  .historyControls {
+    gap: 12px;
+  }
+
+  .historyControls span {
+    display: none;
+  }
+
+  .solveTable th,
+  .solveTable td {
+    padding: 12px 6px;
+  }
 }
 
 /* Mobile */

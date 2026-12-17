@@ -109,6 +109,7 @@ function Timer({ onSolveSaved }) {
         }
 
         function handleKeyDown(event) {
+            if (document.querySelector("dialog[open]")) return
             if (event.key === "Escape") {
                 cancelTimer()
                 return
@@ -129,6 +130,7 @@ function Timer({ onSolveSaved }) {
         }
 
         function handleKeyUp(event) {
+            if (document.querySelector("dialog[open]")) return
             if (event.code === "Space") {
                 releaseTimer("keyboard")
             }

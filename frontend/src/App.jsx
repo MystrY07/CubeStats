@@ -1,12 +1,16 @@
 import { useEffect, useState, useCallback } from "react"
 import { getSolves, getStats } from "./api"
+import SolveModal from "./SolveModal"
 import Timer from "./Timer"
+import logo from "./assets/Logo.png"
 import "./App.css"
 
 function App() {
   const [solves, setSolves] = useState([])
   const [stats, setStats] = useState(null)
   const [error, setError] = useState("")
+  const [showModal, setShowModal] = useState(false)
+  const [selectedSolve, setSelectedSolve] = useState(null)
 
   const loadData = useCallback(async () => {
     try {
@@ -52,12 +56,25 @@ function App() {
     return time.toFixed(2)
   }
 
+  function openModal(solve = null) {
+    if (document.querySelector(".timerDisplay.running, .timerDisplay.saving, .timerDisplay.ready, .timerDisplay.holding")) {
+      return
+    }
+    setSelectedSolve(solve)
+    setShowModal(true)
+  }
+
+  function closeModal() {
+    setShowModal(false)
+    setSelectedSolve(null)
+  }
+
   return (
     <div className="container appContainer">
 
       <header className="appHeader">
+        <img src={logo} alt="" className="appLogo" />
         <h1>Cube<span>Stats</span></h1>
-        <span className="puzzleType">3×3×3</span>
       </header>
 
       <main>
@@ -98,10 +115,19 @@ function App() {
 
           <div className="historyHeader">
             <h2>Recent solves</h2>
+            <div className="historyControls">
 
-            <span>
-              {solves.length} {solves.length === 1 ? "solve" : "solves"}
-            </span>
+              <span>
+                {solves.length} {solves.length === 1 ? "solve" : "solves"}
+              </span>
+
+              <button
+                className="addButton"
+                onClick={() => openModal()}
+              >
+                + Add solve
+              </button>
+            </div>
           </div>
 
           {solves.length === 0 && !error && stats && (
@@ -120,11 +146,12 @@ function App() {
                     <th>Time</th>
                     <th>Penalty</th>
                     <th>Date</th>
+                    <th aria-label="Actions"></th>
                   </tr>
                 </thead>
 
                 <tbody>
-                  {solves.slice(0, 10).map((solve, index) => (
+                  {solves.map((solve, index) => (
                     <tr key={solve.id}>
 
                       <td>{solves.length - index}</td>
@@ -151,6 +178,16 @@ function App() {
                         ).toLocaleDateString("en-IE")}
                       </td>
 
+                      <td className="text-end">
+                        <button
+                          className="editButton"
+                          onClick={() => openModal(solve)}
+                          aria-label={`Edit solve ${solves.length - index}`}
+                        >
+                          Edit
+                        </button>
+                      </td>
+
                     </tr>
                   ))}
                 </tbody>
@@ -161,7 +198,13 @@ function App() {
           )}
 
         </section>
-
+        {showModal && (
+          <SolveModal
+            solve={selectedSolve}
+            onClose={closeModal}
+            onSaved={loadData}
+          />
+        )}
       </main>
 
     </div>
