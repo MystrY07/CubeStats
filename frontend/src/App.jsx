@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { getSolves, getStats } from "./api"
 import SolveModal from "./SolveModal"
+import SolveChart from "./SolveChart"
 import Timer from "./Timer"
 import logo from "./assets/Logo.png"
 import "./App.css"
@@ -196,8 +197,10 @@ function App() {
 
             </div>
           )}
-
         </section>
+
+        <SolveChart solves={solves} />
+
         {showModal && (
           <SolveModal
             solve={selectedSolve}
