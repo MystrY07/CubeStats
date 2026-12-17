@@ -6,6 +6,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cubestats-infrastructure
+  cancel-in-progress: false
+
 jobs:
   terraform:
     runs-on: ubuntu-latest
@@ -14,12 +18,40 @@ jobs:
       run:
         working-directory: terraform
 
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+      AWS_DEFAULT_REGION: us-east-1
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - name: Verify state encryption password
+        env:
+          TF_STATE_PASSWORD: ${{ secrets.TF_STATE_PASSWORD }}
+        run: |
+          test -n "$TF_STATE_PASSWORD"
+          command -v gpg
+
+      - name: Check for existing infrastructure
+        run: |
+          EXISTING=$(aws ec2 describe-security-groups \
+            --filters "Name=group-name,Values=cubestats-security-group" \
+            --query "length(SecurityGroups)" \
+            --output text)
+
+          if [ "$EXISTING" != "0" ]; then
+            echo "CubeStats infrastructure already exists."
+            echo "Restore the previous Terraform state before continuing."
+            exit 1
+          fi
 
       - name: Terraform Init
         run: terraform init -input=false
@@ -28,8 +60,61 @@ jobs:
         run: terraform validate
 
       - name: Terraform Plan
-        run: terraform plan -input=false -no-color
+        run: terraform plan -input=false -no-color -out=deploy.tfplan
+
+      - name: Terraform Apply
+        run: terraform apply -input=false -no-color deploy.tfplan
+
+      - name: Encrypt Terraform state
+        if: always() && hashFiles('terraform/terraform.tfstate') != ''
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          TF_STATE_PASSWORD: ${{ secrets.TF_STATE_PASSWORD }}
+        run: |
+          printf '%s' "$TF_STATE_PASSWORD" | gpg \
+            --batch \
+            --yes \
+            --pinentry-mode loopback \
+            --passphrase-fd 0 \
+            --symmetric \
+            --cipher-algo AES256 \
+            --output terraform.tfstate.gpg \
+            terraform.tfstate
+
+      - name: Save encrypted Terraform state
+        if: always() && hashFiles('terraform/terraform.tfstate.gpg') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: cubestats-terraform-state
+          path: terraform/terraform.tfstate.gpg
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Display application URL
+        run: terraform output -raw application_url
+
+      - name: Verify application deployment
+        run: |
+          URL=$(terraform output -raw application_url)
+
+          echo "Waiting for CubeStats to start..."
+
+          for i in {1..40}; do
+            if curl -fsS --max-time 10 "$URL/api/stats" \
+              | python3 -c 'import json,sys; assert "total_solves" in json.load(sys.stdin)' \
+              && curl -fsS --max-time 10 "$URL/" | grep -q 'id="root"'; then
+
+              echo "CubeStats is running successfully."
+              echo "Application URL: $URL"
+
+              echo "### CubeStats deployed successfully" >> "$GITHUB_STEP_SUMMARY"
+              echo "$URL" >> "$GITHUB_STEP_SUMMARY"
+
+              exit 0
+            fi
+
+            echo "Attempt $i of 40"
+            sleep 15
+          done
+
+          echo "Application startup verification failed."
+          exit 1
