@@ -1,0 +1,145 @@
+name: CubeStats cleanup
+
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_run:
+        description: "Deployment run ID containing the encrypted state"
+        required: true
+        type: string
+        default: "50164857813"
+      confirmation:
+        description: "Leave blank to preview. To delete, enter DESTROY followed by a space and the instance ID"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cubestats-infrastructure
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: terraform
+
+    env:
+      RUN_ID: ${{ inputs.deployment_run }}
+      AWS_DEFAULT_REGION: us-east-1
+      TF_IN_AUTOMATION: "true"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - name: Check deployment and download its encrypted state
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e '.path == ".github/workflows/deploy.yml" and .head_branch == "main" and .event == "workflow_dispatch"' >/dev/null
+
+          gh run download "$RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name cubestats-terraform-state \
+            --dir .
+
+          test -s terraform.tfstate.gpg
+
+      - name: Restore state on the temporary runner
+        env:
+          PASSWORD: ${{ secrets.TF_STATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          test -n "$PASSWORD"
+
+          printf '%s' "$PASSWORD" | gpg \
+            --batch \
+            --pinentry-mode loopback \
+            --passphrase-fd 0 \
+            --output terraform.tfstate \
+            --decrypt terraform.tfstate.gpg
+
+          test -s terraform.tfstate
+
+      - name: Initialise Terraform
+        run: terraform init -input=false
+
+      - name: Verify AWS account and preview cleanup
+        id: preview
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          account=$(aws sts get-caller-identity --query Account --output text)
+          instance=$(terraform output -raw instance_id)
+
+          [[ "$instance" =~ ^i-[0-9a-f]+$ ]]
+
+          jq -e --arg account "$account" --arg id "$instance" '
+            [.resources[] | select(.mode == "managed") | .instances[].attributes] as $items |
+            ($items | length) == 2 and
+            all($items[]; (.arn | startswith("arn:aws:ec2:us-east-1:" + $account + ":"))) and
+            any($items[]; .id == $id and .tags.Name == "CubeStats") and
+            any($items[]; .name == "cubestats-security-group")
+          ' terraform.tfstate >/dev/null
+
+          terraform plan -destroy -input=false -no-color -out=cleanup.tfplan
+
+          terraform show -json cleanup.tfplan | jq -e --arg id "$instance" '
+            [.resource_changes[] | select(.mode == "managed" and .change.actions != ["no-op"])] as $changes |
+            ($changes | length) == 2 and
+            all($changes[]; .change.actions == ["delete"]) and
+            any($changes[]; .address == "aws_instance.server" and .change.before.id == $id and .change.before.tags.Name == "CubeStats") and
+            any($changes[]; .address == "aws_security_group.server_sg" and .change.before.name == "cubestats-security-group")
+          ' >/dev/null
+
+          echo "instance=$instance" >> "$GITHUB_OUTPUT"
+
+          echo "Verified CubeStats instance $instance and its security group. Termination can erase all SQLite solves." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preview only
+        if: inputs.confirmation == ''
+        run: echo "Preview complete. No resources were deleted." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply only the verified cleanup plan
+        if: inputs.confirmation != ''
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+          INSTANCE: ${{ steps.preview.outputs.instance }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$CONFIRMATION" != "DESTROY $INSTANCE" ]]; then
+            echo "Confirmation did not match. No changes applied."
+            exit 1
+          fi
+
+          terraform apply -input=false -no-color cleanup.tfplan
+
+          echo "Terraform removed the CubeStats instance and security group." >> "$GITHUB_STEP_SUMMARY"
