@@ -62,6 +62,11 @@ resource "aws_instance" "server" {
     aws_security_group.server_sg.id
   ]
 
+  # Execute startup configuration
+  user_data = templatefile("${path.module}/user_data.tpl", {
+    app_port = var.app_port
+  })
+
   tags = {
     Name = var.instance_name
   }
